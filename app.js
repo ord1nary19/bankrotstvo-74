@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'bankrotstvo74_config_v3';
+  const STORAGE_KEY = 'bankrotstvo74_config_v4';
   const ADMIN_PIN = '7412';
 
   const DEFAULT_CONFIG = {
@@ -13,8 +13,6 @@
     specialistFullName: 'Александра Комракова',
     specialistRole: 'Личная поддержка на каждом шаге · MAX',
     specialistRoleLong: 'Помогу разобраться и передать дело профильным юристам',
-    factDebt: 'от 250 000 ₽',
-    factPlan: 'Без давления',
     maxUrl: 'https://max.ru/u/f9LHodD0cOJOcwatgQXEin3rV-ppF4YRqYUdlaHFUrw1hVovD7e1VW8daNs'
   };
 
@@ -41,6 +39,33 @@
     });
   }
 
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.hidden = false;
+    window.clearTimeout(showToast._t);
+    showToast._t = window.setTimeout(() => {
+      toast.hidden = true;
+    }, 3400);
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }
+  }
+
   /* ---------------- MOBILE MENU ---------------- */
   const burgerBtn = document.getElementById('burgerBtn');
   const mobileMenu = document.getElementById('mobileMenu');
@@ -65,7 +90,7 @@
     });
   }
 
-  /* ---------------- QUIZ DATA ---------------- */
+  /* ---------------- INTERACTIVE 1: QUIZ ---------------- */
   const QUESTIONS = [
     {
       id: 'debtAmount',
@@ -263,7 +288,7 @@
     } else if (answers.property === 'mortgage') {
       badge = 'Нужен личный разбор';
       property = 'Разберём нюансы по ипотеке';
-      desc = 'Сейчас закон позволяет в ряде случаев сохранить единственное ипотечное жильё — на бесплатной консультации спокойно проверим, подходит ли это под ваш банк.';
+      desc = 'Сейчас закон позволяет в ряде случаев сохранить единственное ипотечное жильё через локальное мировое соглашение — на консультации проверим, подходит ли это под ваш банк.';
     }
 
     if (answers.overdue === 'fssp') {
@@ -332,6 +357,364 @@
     renderStep();
   });
 
+  /* ---------------- INTERACTIVE 2: PROPERTY SHIELD SIMULATOR ---------------- */
+  const SHIELD_ITEMS = [
+    {
+      id: 'home',
+      title: 'Единственная квартира или дом',
+      short: 'Жильё, в котором вы живёте (не в ипотеке)',
+      safe: true,
+      badge: '100% защищено',
+      detail: 'По ст. 446 ГПК РФ на единственное жильё действует полный иммунитет — его нельзя забрать или продать за долги по кредитам и МФО.'
+    },
+    {
+      id: 'income',
+      title: 'Зарплата или пенсия',
+      short: 'Регулярный официальный доход',
+      safe: true,
+      badge: 'Минимум остаётся',
+      detail: 'Каждый месяц вам гарантированно оставляют прожиточный минимум на вас и на каждого ребёнка — без средств к существованию вы не останетесь.'
+    },
+    {
+      id: 'benefits',
+      title: 'Детские пособия и маткапитал',
+      short: 'Выплаты на детей, алименты, соцподдержка',
+      safe: true,
+      badge: 'Неприкосновенно',
+      detail: 'Социальные и детские выплаты, а также материнский капитал полностью защищены законом — их не включают в конкурсную массу.'
+    },
+    {
+      id: 'things',
+      title: 'Мебель, одежда и техника',
+      short: 'Обычные вещи дома, телефон, холодильник',
+      safe: true,
+      badge: 'Остаётся дома',
+      detail: 'Никто не приходит домой описывать диван, посуду или стиральную машину — предметы обычной домашней обстановки не трогают.'
+    },
+    {
+      id: 'car',
+      title: 'Автомобиль или дача',
+      short: 'Личный транспорт или второе имущество',
+      safe: false,
+      badge: 'Есть нюансы',
+      detail: 'Говорим честно: если авто не нужно по медицинским показаниям или как единственный источник заработка, к нему нужен особый план. Разбираем это заранее до суда.'
+    },
+    {
+      id: 'mortgage',
+      title: 'Ипотечное жильё',
+      short: 'Квартира, которая сейчас в залоге у банка',
+      safe: false,
+      badge: 'Разбор с юристом',
+      detail: 'С 2024 года появилось право сохранять единственную ипотечную квартиру по мировому соглашению с банком — на консультации проверим, подойдёт ли это вам.'
+    }
+  ];
+
+  const selectedShieldIds = new Set(['home', 'income', 'things']);
+  const shieldCardsEl = document.getElementById('shieldCards');
+  const shieldSummaryTitle = document.getElementById('shieldSummaryTitle');
+  const shieldSummaryText = document.getElementById('shieldSummaryText');
+  const shieldDetailsEl = document.getElementById('shieldDetails');
+
+  function renderShield() {
+    shieldCardsEl.innerHTML = SHIELD_ITEMS.map((item) => {
+      const active = selectedShieldIds.has(item.id);
+      return `
+        <button type="button" class="shield-card ${active ? 'is-active' : ''} ${!item.safe ? 'is-nuance' : ''}" data-shield="${item.id}" aria-pressed="${active}">
+          <div class="shield-card__head">
+            <span class="shield-card__badge ${item.safe ? 'shield-card__badge--safe' : 'shield-card__badge--nuance'}">${item.badge}</span>
+            <span class="shield-card__check" aria-hidden="true">${active ? '✓' : ''}</span>
+          </div>
+          <strong>${item.title}</strong>
+          <p>${item.short}</p>
+        </button>
+      `;
+    }).join('');
+
+    shieldCardsEl.querySelectorAll('.shield-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-shield');
+        if (selectedShieldIds.has(id)) {
+          selectedShieldIds.delete(id);
+        } else {
+          selectedShieldIds.add(id);
+        }
+        renderShield();
+      });
+    });
+
+    const chosen = SHIELD_ITEMS.filter((i) => selectedShieldIds.has(i.id));
+    if (chosen.length === 0) {
+      shieldSummaryTitle.textContent = 'Отметьте пункты слева';
+      shieldSummaryText.textContent = 'Нажмите на то, что важно именно для вас — покажем реальную картину по закону.';
+      shieldDetailsEl.innerHTML = '';
+      return;
+    }
+
+    const safeCount = chosen.filter((i) => i.safe).length;
+    const nuanceCount = chosen.length - safeCount;
+
+    if (nuanceCount === 0) {
+      shieldSummaryTitle.textContent = `Все ${safeCount} выбранных пункта защищены законом`;
+      shieldSummaryText.textContent = 'В вашей ситуации процедура проходит максимально спокойно — ничего лишнего не затронут.';
+    } else {
+      shieldSummaryTitle.textContent = `Защищено сразу: ${safeCount} · Требуют плана: ${nuanceCount}`;
+      shieldSummaryText.textContent = 'Мы честно предупреждаем о нюансах заранее, чтобы вы принимали решение с открытыми глазами.';
+    }
+
+    shieldDetailsEl.innerHTML = chosen
+      .map(
+        (item) => `
+        <div class="shield-detail-item ${!item.safe ? 'shield-detail-item--nuance' : ''}">
+          <strong>${item.title} — ${item.badge.toLowerCase()}</strong>
+          <span>${item.detail}</span>
+        </div>
+      `
+      )
+      .join('');
+  }
+
+  /* ---------------- INTERACTIVE 3: FAMILY BUDGET CALCULATOR ---------------- */
+  const debtRange = document.getElementById('debtRange');
+  const monthlyRange = document.getElementById('monthlyRange');
+  const debtRangeVal = document.getElementById('debtRangeVal');
+  const monthlyRangeVal = document.getElementById('monthlyRangeVal');
+  const calcThreeYears = document.getElementById('calcThreeYears');
+  const calcSavings = document.getElementById('calcSavings');
+  const calcProtectedIncome = document.getElementById('calcProtectedIncome');
+  const calcProtectedNote = document.getElementById('calcProtectedNote');
+
+  let calcRole = 'worker';
+  let calcKids = 0;
+
+  function formatRub(num) {
+    return `${Math.round(num).toLocaleString('ru-RU')} ₽`;
+  }
+
+  function updateCalc() {
+    const debt = Number(debtRange.value);
+    const monthly = Number(monthlyRange.value);
+    const threeYears = monthly * 36;
+    const estProcedure = 150000;
+    const saved = Math.max(debt - estProcedure, threeYears - estProcedure, 80000);
+
+    // Ориентировочные федеральные нормы прожиточного минимума РФ
+    const baseSelf = calcRole === 'pensioner' ? 15250 : 19329;
+    const perKid = 17201;
+    const protectedTotal = baseSelf + calcKids * perKid;
+
+    debtRangeVal.textContent = formatRub(debt);
+    monthlyRangeVal.textContent = `${formatRub(monthly)} / мес`;
+    calcThreeYears.textContent = formatRub(threeYears);
+    calcSavings.textContent = `≈ ${formatRub(saved)}`;
+    calcProtectedIncome.textContent = `${formatRub(protectedTotal)} / мес`;
+
+    calcProtectedNote.textContent =
+      calcKids > 0
+        ? `На вас + на ${calcKids === 1 ? '1 ребёнка' : `${calcKids} детей`} (детские пособия и маткапитал сохраняются дополнительно сверх этой суммы).`
+        : 'Гарантированно остаётся вам на жизнь каждый месяц во время процедуры (плюс при необходимости можно учесть расходы на лекарства или аренду).';
+  }
+
+  document.querySelectorAll('#roleSegment .segmented__btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#roleSegment .segmented__btn').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      calcRole = btn.getAttribute('data-role');
+      updateCalc();
+    });
+  });
+
+  document.querySelectorAll('#kidsSegment .segmented__btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#kidsSegment .segmented__btn').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      calcKids = Number(btn.getAttribute('data-kids'));
+      updateCalc();
+    });
+  });
+
+  debtRange.addEventListener('input', updateCalc);
+  monthlyRange.addEventListener('input', updateCalc);
+
+  /* ---------------- INTERACTIVE 4: CALM TIMELINE ---------------- */
+  const TIMELINE_STEPS = [
+    {
+      time: 'День 1',
+      short: 'Спокойный разбор',
+      badge: 'Бесплатно и без обязательств',
+      title: 'Смотрим вашу ситуацию и говорим честно',
+      desc: 'Вы общаетесь в MAX в удобном ритме. Мы оцениваем сумму долгов, доходы и имущество, проверяем возможность бесплатного МФЦ или судебного списания.',
+      youDo: 'Просто отвечаете на несколько вопросов — никуда ехать не нужно.',
+      banksDo: 'Пока всё без изменений, но у вас уже появляется чёткий план действий.',
+      calmPct: 25,
+      calmNote: 'Уходит главный страх неизвестности: вы точно понимаете, что выход есть.'
+    },
+    {
+      time: '1-й месяц',
+      short: 'Сбор документов',
+      badge: 'Всё дистанционно',
+      title: 'Готовим пакет справок и подаём заявление',
+      desc: 'Команда юристов помогает собрать выписки, готовит заявление в Арбитражный суд и прикрепляет к делу финансового управляющего.',
+      youDo: 'Присылаете базовые фото документов по понятному списку — основную бумажную работу берут юристы.',
+      banksDo: 'Если звонят коллекторы — у вас уже есть памятка, как спокойно и коротко отвечать.',
+      calmPct: 45,
+      calmNote: 'Документы поданы в суд — дело официально запущено.'
+    },
+    {
+      time: '2–3-й месяц',
+      short: 'Первое заседание',
+      badge: 'Главный переломный момент',
+      title: 'Останавливаются пени, штрафы и удержания',
+      desc: 'Суд признаёт заявление обоснованным. С этого дня закон запрещает начислять новые проценты, а приставы снимают аресты и удержания с зарплаты.',
+      youDo: 'В суд ходить не нужно — ваши интересы представляет юрист.',
+      banksDo: 'Банки и коллекторы теряют право требовать с вас платежи напрямую.',
+      calmPct: 78,
+      calmNote: 'Наступает долгожданная тишина: звонки и рост процентов останавливаются.'
+    },
+    {
+      time: '6–8-й месяц',
+      short: 'Завершение дела',
+      badge: 'Финальный этап',
+      title: 'Суд выносит решение о списании долгов',
+      desc: 'Финансовый управляющий сдаёт итоговый отчёт, и Арбитражный суд выносит определение об освобождении вас от дальнейшего исполнения требований кредиторов.',
+      youDo: 'Получаете готовое судебное решение в электронном и бумажном виде.',
+      banksDo: 'Кредиты, карты и микрозаймы закрываются по закону навсегда.',
+      calmPct: 95,
+      calmNote: 'Долговая нагрузка обнуляется — можно выдохнуть.'
+    },
+    {
+      time: 'После',
+      short: 'Свободная жизнь',
+      badge: 'Чистый лист',
+      title: 'Вся зарплата и бюджет снова ваши',
+      desc: 'Вы свободно пользуетесь банковскими картами, спокойно работаете, можете выезжать за границу и планировать жизнь без страха перед звонками и приставами.',
+      youDo: 'Строите планы на будущее без груза старых кредитов.',
+      banksDo: 'Старые кредиторы больше не имеют права что-либо требовать.',
+      calmPct: 100,
+      calmNote: 'Полное финансовое спокойствие для вас и вашей семьи.'
+    }
+  ];
+
+  let activeTimelineIdx = 0;
+  const timelineTabsEl = document.getElementById('timelineTabs');
+  const timelinePanelEl = document.getElementById('timelinePanel');
+
+  function renderTimeline() {
+    timelineTabsEl.innerHTML = TIMELINE_STEPS.map((st, idx) => `
+      <button type="button" role="tab" aria-selected="${idx === activeTimelineIdx}" class="timeline-tab ${idx === activeTimelineIdx ? 'is-active' : ''}" data-tidx="${idx}">
+        <small>${st.time}</small>
+        <strong>${st.short}</strong>
+      </button>
+    `).join('');
+
+    timelineTabsEl.querySelectorAll('.timeline-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTimelineIdx = Number(btn.getAttribute('data-tidx'));
+        renderTimeline();
+      });
+    });
+
+    const cur = TIMELINE_STEPS[activeTimelineIdx];
+    timelinePanelEl.innerHTML = `
+      <div>
+        <span class="timeline-panel__badge">${cur.badge}</span>
+        <h3>${cur.title}</h3>
+        <p>${cur.desc}</p>
+        <div class="timeline-facts">
+          <div class="timeline-fact"><strong>Что делаете вы:</strong> ${cur.youDo}</div>
+          <div class="timeline-fact"><strong>Что с банками и приставами:</strong> ${cur.banksDo}</div>
+        </div>
+      </div>
+      <div class="calm-meter">
+        <div class="calm-meter__top">
+          <span>Уровень спокойствия</span>
+          <strong>${cur.calmPct}%</strong>
+        </div>
+        <div class="calm-meter__bar">
+          <div class="calm-meter__fill" style="width: ${cur.calmPct}%"></div>
+        </div>
+        <p>${cur.calmNote}</p>
+      </div>
+    `;
+  }
+
+  /* ---------------- INTERACTIVE 5: MYTHS VS LAW ---------------- */
+  const MYTHS = [
+    {
+      fear: '«Придут домой и опишут холодильник с телевизором»',
+      verdict: 'Страшилка',
+      answer: 'Обычные вещи, мебель, одежда и бытовая техника не изымаются. Домой с описью имущества при банкротстве физлиц не приходят.',
+      law: 'ст. 446 ГПК РФ'
+    },
+    {
+      fear: '«Позвонят начальнику и меня уволят с работы»',
+      verdict: 'Страшилка',
+      answer: 'Ни юристы, ни суд не обзванивают работодателей. А уволить сотрудника из-за процедуры банкротства прямо запрещено Трудовым кодексом.',
+      law: 'ст. 81 ТК РФ'
+    },
+    {
+      fear: '«Запретят выезд за границу на 5 лет»',
+      verdict: 'Страшилка',
+      answer: 'После завершения процедуры никаких запретов на выезд нет — вы свободно летаете отдыхать или по делам. Ограничение бывает редко и только на время самой процедуры.',
+      law: 'ст. 213.24 ФЗ-127'
+    },
+    {
+      fear: '«Мои долги повесят на детей или родителей»',
+      verdict: 'Страшилка',
+      answer: 'По закону дети и родители не отвечают по вашим личным кредитам и МФО. Банкротство наоборот закрывает долг, чтобы он никогда не коснулся близких.',
+      law: 'ст. 213.28 ФЗ-127'
+    },
+    {
+      fear: '«Больше никогда нельзя будет открыть карту или купить жильё»',
+      verdict: 'Страшилка',
+      answer: 'Сразу после завершения дела вы снова свободно открываете любые банковские карты, получаете зарплату и можете покупать имущество на своё имя.',
+      law: 'ст. 213.30 ФЗ-127'
+    },
+    {
+      fear: '«Банкротство — это стыдно и испортит жизнь»',
+      verdict: 'Правда в другом',
+      answer: 'Это обычная государственная процедура, придуманная именно для помощи людям в трудный период. Её законно проходят сотни тысяч семей по всей России.',
+      law: 'Федеральный закон № 127-ФЗ'
+    }
+  ];
+
+  const openedMyths = new Set([0]);
+  const mythsGridEl = document.getElementById('mythsGrid');
+
+  function renderMyths() {
+    mythsGridEl.innerHTML = MYTHS.map((m, idx) => {
+      const open = openedMyths.has(idx);
+      return `
+        <button type="button" class="myth-card ${open ? 'is-open' : ''}" data-midx="${idx}" aria-expanded="${open}">
+          <div class="myth-card__kicker">
+            <span class="myth-tag">${open ? m.verdict : 'Частый страх'}</span>
+            <span class="myth-toggle">${open ? 'Свернуть' : 'Проверить →'}</span>
+          </div>
+          <h3>${m.fear}</h3>
+          ${
+            open
+              ? `<div class="myth-answer">
+                  ${m.answer}
+                  <div><span class="myth-law">${m.law}</span></div>
+                </div>`
+              : ''
+          }
+        </button>
+      `;
+    }).join('');
+
+    mythsGridEl.querySelectorAll('.myth-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const idx = Number(card.getAttribute('data-midx'));
+        if (openedMyths.has(idx)) {
+          openedMyths.delete(idx);
+        } else {
+          openedMyths.add(idx);
+        }
+        renderMyths();
+      });
+    });
+  }
+
   /* ---------------- PHONE MASK & LEAD FORM ---------------- */
   const phoneInput = document.getElementById('clientPhone');
   phoneInput.addEventListener('input', (e) => {
@@ -351,33 +734,6 @@
     if (digits.length >= 9) formatted += '-' + digits.slice(9, 11);
     e.target.value = formatted;
   });
-
-  function showToast(msg) {
-    const toast = document.getElementById('toast');
-    toast.textContent = msg;
-    toast.hidden = false;
-    window.clearTimeout(showToast._t);
-    showToast._t = window.setTimeout(() => {
-      toast.hidden = true;
-    }, 3400);
-  }
-
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand('copy');
-      ta.remove();
-      return ok;
-    }
-  }
 
   const leadForm = document.getElementById('leadForm');
   const dispatchBox = document.getElementById('dispatchBox');
@@ -427,33 +783,12 @@
     showToast('Текст анкеты скопирован — вставьте в чат MAX');
   });
 
-  /* ---------------- OVERPAYMENT CALCULATOR ---------------- */
-  const debtRange = document.getElementById('debtRange');
-  const monthlyRange = document.getElementById('monthlyRange');
-  const debtRangeVal = document.getElementById('debtRangeVal');
-  const monthlyRangeVal = document.getElementById('monthlyRangeVal');
-  const calcThreeYears = document.getElementById('calcThreeYears');
-  const calcSavings = document.getElementById('calcSavings');
-
-  function formatRub(num) {
-    return `${Math.round(num).toLocaleString('ru-RU')} ₽`;
-  }
-
-  function updateCalc() {
-    const debt = Number(debtRange.value);
-    const monthly = Number(monthlyRange.value);
-    const threeYears = monthly * 36;
-    const estProcedure = 150000;
-    const saved = Math.max(debt - estProcedure, threeYears - estProcedure, 80000);
-
-    debtRangeVal.textContent = formatRub(debt);
-    monthlyRangeVal.textContent = `${formatRub(monthly)} / мес`;
-    calcThreeYears.textContent = formatRub(threeYears);
-    calcSavings.textContent = `≈ ${formatRub(saved)}`;
-  }
-
-  debtRange.addEventListener('input', updateCalc);
-  monthlyRange.addEventListener('input', updateCalc);
+  document.getElementById('copyGuideBtn').addEventListener('click', async () => {
+    const msg = 'Здравствуйте! Можно получить короткую памятку, как спокойно общаться с банками и коллекторами, и задать пару вопросов по моей ситуации?';
+    await copyText(msg);
+    showToast('Сообщение скопировано — открываем чат MAX с Александрой…');
+    window.open(config.maxUrl, '_blank', 'noopener,noreferrer');
+  });
 
   /* ---------------- ADMIN MODAL (PIN 7412) ---------------- */
   const adminModal = document.getElementById('adminModal');
@@ -483,7 +818,6 @@
     document.getElementById('cfgSpecialistName').value = config.specialistName;
     document.getElementById('cfgSpecialistFullName').value = config.specialistFullName;
     document.getElementById('cfgMaxUrl').value = config.maxUrl;
-    document.getElementById('cfgFactDebt').value = config.factDebt;
   }
 
   document.getElementById('openAdminBtn').addEventListener('click', openAdmin);
@@ -517,8 +851,7 @@
       citySubtitle: document.getElementById('cfgCitySubtitle').value.trim() || DEFAULT_CONFIG.citySubtitle,
       specialistName: document.getElementById('cfgSpecialistName').value.trim() || DEFAULT_CONFIG.specialistName,
       specialistFullName: document.getElementById('cfgSpecialistFullName').value.trim() || DEFAULT_CONFIG.specialistFullName,
-      maxUrl: document.getElementById('cfgMaxUrl').value.trim() || DEFAULT_CONFIG.maxUrl,
-      factDebt: document.getElementById('cfgFactDebt').value.trim() || DEFAULT_CONFIG.factDebt
+      maxUrl: document.getElementById('cfgMaxUrl').value.trim() || DEFAULT_CONFIG.maxUrl
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
     applyConfig();
@@ -538,5 +871,8 @@
   /* ---------------- INIT ---------------- */
   applyConfig();
   renderStep();
+  renderShield();
   updateCalc();
+  renderTimeline();
+  renderMyths();
 })();
