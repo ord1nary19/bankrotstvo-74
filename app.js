@@ -1,7 +1,8 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'bankrotstvo74_config_v4';
+  const STORAGE_KEY = 'bankrotstvo74_config_v5';
+  const THEME_KEY = 'bankrotstvo74_theme_v5';
   const ADMIN_PIN = '7412';
 
   const DEFAULT_CONFIG = {
@@ -66,6 +67,45 @@
     }
   }
 
+  /* ---------------- READING PROGRESS & NIGHT THEME ---------------- */
+  const readProgressBar = document.getElementById('readProgressBar');
+  window.addEventListener(
+    'scroll',
+    () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+      readProgressBar.style.width = `${pct}%`;
+    },
+    { passive: true }
+  );
+
+  const themeToggle = document.getElementById('themeToggle');
+  const themeIcon = document.getElementById('themeIcon');
+  const themeLabel = document.getElementById('themeLabel');
+
+  function applyTheme(theme) {
+    if (theme === 'night') {
+      document.documentElement.setAttribute('data-theme', 'night');
+      themeIcon.textContent = '☀';
+      themeLabel.textContent = 'Светлый';
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      themeIcon.textContent = '☾';
+      themeLabel.textContent = 'Ночной';
+    }
+  }
+
+  applyTheme(localStorage.getItem(THEME_KEY) || 'day');
+
+  themeToggle.addEventListener('click', () => {
+    const isNight = document.documentElement.getAttribute('data-theme') === 'night';
+    const next = isNight ? 'day' : 'night';
+    localStorage.setItem(THEME_KEY, next);
+    applyTheme(next);
+    showToast(next === 'night' ? 'Включён мягкий ночной режим для глаз' : 'Включён светлый дневной режим');
+  });
+
   /* ---------------- MOBILE MENU ---------------- */
   const burgerBtn = document.getElementById('burgerBtn');
   const mobileMenu = document.getElementById('mobileMenu');
@@ -90,7 +130,102 @@
     });
   }
 
-  /* ---------------- INTERACTIVE 1: QUIZ ---------------- */
+  /* ---------------- HERO LIVE "BEFORE vs AFTER FZ-127" SIMULATOR ---------------- */
+  const SIM_DATA = {
+    before: [
+      {
+        type: 'alert',
+        icon: '!',
+        title: '12 пропущенных с незнакомых номеров',
+        time: '09:14',
+        text: 'Звонки из банков и отделов взыскания мешают спокойно работать и спать.'
+      },
+      {
+        type: 'alert',
+        icon: '₽',
+        title: 'Начислены новые проценты и пени',
+        time: '12:40',
+        text: 'Долг продолжает расти каждый день, даже когда вы платите минимальный платёж.'
+      },
+      {
+        type: 'alert',
+        icon: '×',
+        title: 'Удержание с карты и тревога за жильё',
+        time: '18:05',
+        text: 'Постоянный страх, что не хватит денег на базовые расходы и семью.'
+      }
+    ],
+    after: [
+      {
+        type: 'calm',
+        icon: '✓',
+        title: 'Звонки и давление остановлены',
+        time: 'ФЗ-127',
+        text: 'После первого заседания банки и коллекторы больше не имеют права требовать платежи.'
+      },
+      {
+        type: 'calm',
+        icon: '0%',
+        title: 'Рост процентов и пеней заморожен',
+        time: 'Закон',
+        text: 'Долг больше не увеличивается ни на рубль, аресты и удержания приставов снимаются.'
+      },
+      {
+        type: 'calm',
+        icon: '♡',
+        title: 'Единственное жильё и минимум в защите',
+        time: 'ст. 446',
+        text: 'Квартира остаётся за семьёй, а прожиточный минимум сохраняется вам каждый месяц.'
+      }
+    ]
+  };
+
+  const lifeSim = document.getElementById('lifeSim');
+  const simFeed = document.getElementById('simFeed');
+  const simQuickToggle = document.getElementById('simQuickToggle');
+  let simMode = 'before';
+
+  function renderSim() {
+    lifeSim.setAttribute('data-mode', simMode);
+    document.querySelectorAll('.sim-switch__btn').forEach((btn) => {
+      const active = btn.getAttribute('data-sim') === simMode;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    simFeed.innerHTML = SIM_DATA[simMode]
+      .map(
+        (item) => `
+        <div class="sim-notif sim-notif--${item.type}">
+          <span class="sim-notif__dot" aria-hidden="true">${item.icon}</span>
+          <div class="sim-notif__body">
+            <div class="sim-notif__head">
+              <strong>${item.title}</strong>
+              <small>${item.time}</small>
+            </div>
+            <p>${item.text}</p>
+          </div>
+        </div>
+      `
+      )
+      .join('');
+
+    simQuickToggle.textContent = simMode === 'before' ? 'Включить тишину →' : '← Сравнить с «Сейчас»';
+  }
+
+  document.querySelectorAll('.sim-switch__btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      simMode = btn.getAttribute('data-sim');
+      renderSim();
+    });
+  });
+
+  simQuickToggle.addEventListener('click', () => {
+    simMode = simMode === 'before' ? 'after' : 'before';
+    renderSim();
+  });
+
+  /* ---------------- INTERACTIVE 1: QUIZ + PERSONAL PDF PLAN ---------------- */
   const QUESTIONS = [
     {
       id: 'debtAmount',
@@ -252,7 +387,7 @@
     quizBackBtn.disabled = currentStep === 0;
     const valid = isStepValid(currentStep);
     quizNextBtn.disabled = !valid;
-    quizNextBtn.textContent = currentStep === QUESTIONS.length - 1 ? 'Посмотреть разбор →' : 'Далее →';
+    quizNextBtn.textContent = currentStep === QUESTIONS.length - 1 ? 'Собрать мой план →' : 'Далее →';
     quizHint.textContent = q.multi
       ? 'Можно выбрать несколько вариантов и нажать «Далее»'
       : 'Просто нажмите на подходящий вариант';
@@ -265,6 +400,11 @@
     let path = 'Через суд (ФЗ-127)';
     let term = '6–9 месяцев';
     let property = 'Единственное жильё в защите';
+    const steps = [
+      'Не берите новые микрозаймы для перекрытия старых и не переписывайте имущество на родных — это важно для чистоты процедуры.',
+      'Соберите список банков/МФО (достаточно скриншотов из приложений, бумажные договоры искать не обязательно).',
+      'Пройдите бесплатный 10-минутный разбор в MAX: проверим все нюансы, подберём рассрочку и зафиксируем защиту вашего дохода.'
+    ];
 
     if (answers.debtAmount === 'under250' && (answers.income === 'none' || answers.income === 'pension')) {
       badge = 'Есть упрощённый вариант';
@@ -272,6 +412,7 @@
       desc = 'При сумме до 250 000 ₽ и таком доходе обязательно проверим внесудебную процедуру через МФЦ — это бесплатно. На коротком разборе сразу уточним детали.';
       path = 'МФЦ или суд';
       term = 'около 6 месяцев';
+      steps[2] = 'Проверим на Госуслугах и ФССП, подходите ли вы под бесплатное МФЦ — если да, подскажем точный порядок подачи.';
     } else if (answers.debtAmount === 'under250') {
       badge = 'Нужно спокойно посчитать';
       title = 'Честно сравним выгоду до начала процедуры';
@@ -295,7 +436,7 @@
       desc += ' А после старта процедуры удержания приставов с карт прекращаются.';
     }
 
-    return { badge, title, desc, path, term, property };
+    return { badge, title, desc, path, term, property, steps };
   }
 
   function showResult() {
@@ -306,6 +447,11 @@
     document.getElementById('resPath').textContent = v.path;
     document.getElementById('resTerm').textContent = v.term;
     document.getElementById('resProperty').textContent = v.property;
+
+    const todayStr = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+    document.getElementById('planDate').textContent = `Персональный разбор от ${todayStr}`;
+
+    document.getElementById('resPlanSteps').innerHTML = v.steps.map((s) => `<li>${s}</li>`).join('');
 
     const listEl = document.getElementById('resAnswersList');
     listEl.innerHTML = `
@@ -357,7 +503,81 @@
     renderStep();
   });
 
-  /* ---------------- INTERACTIVE 2: PROPERTY SHIELD SIMULATOR ---------------- */
+  document.getElementById('printPlanBtn').addEventListener('click', () => {
+    window.print();
+  });
+
+  /* ---------------- UNIQUE INTERACTIVE 2: COLLECTOR ANTI-STRESS TRAINER ---------------- */
+  const TRAINER_SCENARIOS = [
+    {
+      label: 'Угроза визитом',
+      threat: '«Сегодня к вам домой приедет выездная группа описывать имущество!»',
+      reply: '«Я знаю свои права по ФЗ-230. Описывать имущество вправе только судебный пристав по решению суда, а не сотрудники банка или МФО. Без моего согласия вход в жильё запрещён. Все вопросы готов(а) решать официально через суд.»',
+      law: '<strong>Почему это блеф (ст. 6 и 7 ФЗ-230):</strong> Коллекторы и сотрудники банков не имеют права входить к вам домой, описывать вещи или угрожать. Как правило, никакие «группы» никуда не выезжают — это шаблонный психологический приём.'
+    },
+    {
+      label: 'Звонки на работу',
+      threat: '«Мы позвоним вашему начальнику и родственникам, пусть все знают про ваши долги!»',
+      reply: '«По статье 4 ФЗ-230 звонить третьим лицам без их письменного согласия запрещено. Я записываю этот разговор — при нарушении подам жалобу в ФССП и Центробанк.»',
+      law: '<strong>Почему это работает мгновенно:</strong> За незаконные звонки родным или на работу на МФО и коллекторов накладывают штрафы до 500 000 ₽. Упоминание записи разговора и жалобы в ФССП почти всегда сразу прекращает давление.'
+    },
+    {
+      label: 'Угроза полицией',
+      threat: '«Подаём заявление в полицию по статье 159 УК РФ за мошенничество!»',
+      reply: '«Я не скрываюсь и брал(а) займ по реальным документам. Трудная финансовая ситуация — это гражданско-правовой спор, а не преступление. Если считаете нужным — обращайтесь в суд.»',
+      law: '<strong>Что говорит закон:</strong> Невозможность платить из-за потери дохода или долговой нагрузки — НЕ уголовное преступление. Полиция отказывает в таких заявлениях, если вы не подделывали справки.'
+    },
+    {
+      label: 'Давление сроками',
+      threat: '«Если не внесёте деньги сегодня до 18:00, завтра заблокируем все счета и заберём квартиру!»',
+      reply: '«Я сейчас разбираю свою ситуацию с юристами по ФЗ-127 и не принимаю решения под давлением. Прошу направлять все требования письменно по адресу регистрации.»',
+      law: '<strong>Важно помнить:</strong> Ни банк, ни МФО не могут сами «завтра забрать квартиру» или заблокировать счета без суда. А единственное жильё без ипотеки вообще защищено законом (ст. 446 ГПК РФ).'
+    }
+  ];
+
+  let activeTrainerIdx = 0;
+  const trainerPromptsEl = document.getElementById('trainerPrompts');
+  const trainerStageEl = document.getElementById('trainerStage');
+
+  function renderTrainer() {
+    trainerPromptsEl.innerHTML = TRAINER_SCENARIOS.map((sc, idx) => `
+      <button type="button" role="tab" aria-selected="${idx === activeTrainerIdx}" class="trainer-btn ${idx === activeTrainerIdx ? 'is-active' : ''}" data-sc="${idx}">
+        <small>${sc.label}</small>
+        <strong>${sc.threat}</strong>
+      </button>
+    `).join('');
+
+    trainerPromptsEl.querySelectorAll('.trainer-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeTrainerIdx = Number(btn.getAttribute('data-sc'));
+        renderTrainer();
+      });
+    });
+
+    const cur = TRAINER_SCENARIOS[activeTrainerIdx];
+    trainerStageEl.innerHTML = `
+      <div class="trainer-bubble trainer-bubble--threat">
+        <span>Что говорят по телефону:</span>
+        <p>${cur.threat}</p>
+      </div>
+      <div class="trainer-bubble trainer-bubble--reply">
+        <span>Что спокойно ответить (можно прочитать прямо с экрана):</span>
+        <p>${cur.reply}</p>
+      </div>
+      <div class="trainer-law-note">${cur.law}</div>
+      <div class="trainer-actions">
+        <button type="button" class="btn btn--primary" id="copyScriptBtn">Скопировать этот ответ</button>
+        <a href="${config.maxUrl}" class="btn btn--outline js-max-direct" target="_blank" rel="noopener noreferrer">Спросить Александру в MAX</a>
+      </div>
+    `;
+
+    document.getElementById('copyScriptBtn').addEventListener('click', async () => {
+      await copyText(cur.reply.replace(/^«|»$/g, ''));
+      showToast('Спокойный ответ скопирован — можно отправить или сохранить себе');
+    });
+  }
+
+  /* ---------------- INTERACTIVE 3: PROPERTY SHIELD SIMULATOR ---------------- */
   const SHIELD_ITEMS = [
     {
       id: 'home',
@@ -473,7 +693,7 @@
       .join('');
   }
 
-  /* ---------------- INTERACTIVE 3: FAMILY BUDGET CALCULATOR ---------------- */
+  /* ---------------- INTERACTIVE 4: FAMILY BUDGET CALCULATOR ---------------- */
   const debtRange = document.getElementById('debtRange');
   const monthlyRange = document.getElementById('monthlyRange');
   const debtRangeVal = document.getElementById('debtRangeVal');
@@ -497,7 +717,6 @@
     const estProcedure = 150000;
     const saved = Math.max(debt - estProcedure, threeYears - estProcedure, 80000);
 
-    // Ориентировочные федеральные нормы прожиточного минимума РФ
     const baseSelf = calcRole === 'pensioner' ? 15250 : 19329;
     const perKid = 17201;
     const protectedTotal = baseSelf + calcKids * perKid;
@@ -535,7 +754,7 @@
   debtRange.addEventListener('input', updateCalc);
   monthlyRange.addEventListener('input', updateCalc);
 
-  /* ---------------- INTERACTIVE 4: CALM TIMELINE ---------------- */
+  /* ---------------- INTERACTIVE 5: CALM TIMELINE ---------------- */
   const TIMELINE_STEPS = [
     {
       time: 'День 1',
@@ -555,7 +774,7 @@
       title: 'Готовим пакет справок и подаём заявление',
       desc: 'Команда юристов помогает собрать выписки, готовит заявление в Арбитражный суд и прикрепляет к делу финансового управляющего.',
       youDo: 'Присылаете базовые фото документов по понятному списку — основную бумажную работу берут юристы.',
-      banksDo: 'Если звонят коллекторы — у вас уже есть памятка, как спокойно и коротко отвечать.',
+      banksDo: 'Если звонят коллекторы — у вас уже есть готовые спокойные ответы выше.',
       calmPct: 45,
       calmNote: 'Документы поданы в суд — дело официально запущено.'
     },
@@ -637,7 +856,7 @@
     `;
   }
 
-  /* ---------------- INTERACTIVE 5: MYTHS VS LAW ---------------- */
+  /* ---------------- INTERACTIVE 6: MYTHS VS LAW ---------------- */
   const MYTHS = [
     {
       fear: '«Придут домой и опишут холодильник с телевизором»',
@@ -870,7 +1089,9 @@
 
   /* ---------------- INIT ---------------- */
   applyConfig();
+  renderSim();
   renderStep();
+  renderTrainer();
   renderShield();
   updateCalc();
   renderTimeline();
