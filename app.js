@@ -9,12 +9,12 @@
     brandName: 'Спокойный выход · ФЗ-127',
     citySubtitle: 'Челябинск и вся Россия онлайн',
     heroMeta: 'Бережно, конфиденциально и онлайн',
-    specialistName: 'Александра',
-    specialistNameGen: 'Александрой',
-    specialistFullName: 'Александра Комракова',
+    specialistName: 'Елена',
+    specialistNameGen: 'Еленой',
+    specialistFullName: 'Елена Соколова',
     specialistRole: 'Личная поддержка на каждом шаге · MAX',
     specialistRoleLong: 'Помогу разобраться и передать дело профильным юристам',
-    maxUrl: 'https://max.ru/u/f9LHodD0cOJOcwatgQXEin3rV-ppF4YRqYUdlaHFUrw1hVovD7e1VW8daNs'
+    maxUrl: 'https://web.max.ru/'
   };
 
   function loadConfig() {
@@ -567,7 +567,7 @@
       <div class="trainer-law-note">${cur.law}</div>
       <div class="trainer-actions">
         <button type="button" class="btn btn--primary" id="copyScriptBtn">Скопировать этот ответ</button>
-        <a href="${config.maxUrl}" class="btn btn--outline js-max-direct" target="_blank" rel="noopener noreferrer">Спросить Александру в MAX</a>
+        <a href="${config.maxUrl}" class="btn btn--outline js-max-direct" target="_blank" rel="noopener noreferrer">Спросить юриста в MAX</a>
       </div>
     `;
 
@@ -1005,7 +1005,7 @@
   document.getElementById('copyGuideBtn').addEventListener('click', async () => {
     const msg = 'Здравствуйте! Можно получить короткую памятку, как спокойно общаться с банками и коллекторами, и задать пару вопросов по моей ситуации?';
     await copyText(msg);
-    showToast('Сообщение скопировано — открываем чат MAX с Александрой…');
+    showToast('Сообщение скопировано — открываем чат MAX (демо-режим)…');
     window.open(config.maxUrl, '_blank', 'noopener,noreferrer');
   });
 
